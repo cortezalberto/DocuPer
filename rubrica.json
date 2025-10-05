@@ -1,0 +1,555 @@
+{
+  "rubric_id": "parcial-sistema-gestion-hospitalaria-jpa-hibernate",
+  "title": "Sistema de Gestión Hospitalaria con JPA/Hibernate — Programación y Paradigmas Orientado a Objetos",
+  "version": "1.0",
+  "institution": "Universidad Tecnológica Nacional (UTN) - Argentina",
+  "author": "Alberto Cortez",
+  "language": "java",
+  "submission": {
+    "single_file": false,
+    "project_structure": "gradle-multi-package",
+    "java_version": "8+",
+    "packages": ["entidades", "servicio"],
+    "entry_point": "Main.java",
+    "build_tool": "gradle",
+    "database": "H2 (file-based)",
+    "notes": [
+      "El proyecto debe organizarse en paquetes: entidades/ (modelo de dominio con anotaciones JPA), servicio/ (lógica de negocio opcional)",
+      "Debe implementar 9 clases de entidades JPA + 3 enums + 1 clase embebida (Matricula) = 13 clases totales",
+      "El archivo Main.java debe demostrar todas las funcionalidades del sistema usando EntityManager sin errores",
+      "Debe incluir persistence.xml configurado correctamente para H2 con Hibernate",
+      "Se requiere aplicación de patrones: Aggregate Root (Hospital), Value Object (@Embeddable Matricula), Template Method (@MappedSuperclass Persona)",
+      "Las entidades usan Lombok con @SuperBuilder para herencia y constructores fluidos",
+      "Base de datos H2 file-based en ./data/hospidb.mv.db (auto-creada en primera ejecución)"
+    ]
+  },
+  "grading": {
+    "policy": "weighted_average",
+    "rounding": "half_up",
+    "total_points": 100
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "name": "Implementación de Entidades JPA del Dominio",
+      "weight": 0.25,
+      "description": "Evalúa la correcta implementación de todas las clases del modelo de dominio con anotaciones JPA, sus atributos, validaciones y relaciones:\n\n• Clase abstracta Persona con @MappedSuperclass, atributos protegidos (nombre, apellido, DNI, fechaNacimiento, tipoSangre) y métodos comunes (getNombreCompleto(), getEdad()). Validación de DNI con regex \\d{7,8}. Lombok @SuperBuilder. (peso 0.04)\n\n• Clase Paciente @Entity hereda de Persona, agrega telefono, direccion, @OneToOne historiaClinica (creada automáticamente en constructor protegido), @ManyToOne hospital, @OneToMany List<Cita> citas. Constructor crea historia clínica. @SuperBuilder. (peso 0.04)\n\n• Clase Medico @Entity hereda de Persona, agrega @Embedded matricula (validación MP-\\d{4,6}), especialidad (enum), @ManyToOne departamento, @OneToMany List<Cita> citas. Constructor protegido inicializa citas = new ArrayList<>(). @SuperBuilder. (peso 0.04)\n\n• Clase Hospital @Entity con @Id @GeneratedValue, nombre, direccion, telefono (final), @OneToMany(cascade=ALL, orphanRemoval=true) List<Departamento> departamentos, @OneToMany(cascade=ALL, orphanRemoval=true) List<Paciente> pacientes. Métodos agregarDepartamento() y agregarPaciente() establecen relaciones bidireccionales. Aggregate Root. (peso 0.03)\n\n• Clase Departamento @Entity con @Id @GeneratedValue, nombre, especialidad (enum, final), @ManyToOne hospital, @OneToMany(mappedBy=\"departamento\") List<Medico> medicos, @OneToMany(mappedBy=\"departamento\") List<Sala> salas. Método agregarMedico() valida especialidad compatible. (peso 0.03)\n\n• Clase Sala @Entity con @Id @GeneratedValue, numero (String único), tipo, @ManyToOne departamento (final), @OneToMany List<Cita> citas. (peso 0.02)\n\n• Clase HistoriaClinica @Entity con @Id @GeneratedValue, numeroHistoria generado automáticamente (formato HC-{DNI}-{timestamp}), @OneToOne paciente (unique constraint), fechaCreacion, @ElementCollection List<String> diagnosticos, tratamientos, alergias. Métodos agregarDiagnostico(), agregarTratamiento(), agregarAlergia(). (peso 0.025)\n\n• Clase Cita @Entity con @Id @GeneratedValue, @ManyToOne(cascade={PERSIST,MERGE}) paciente, @ManyToOne(cascade={PERSIST,MERGE}) medico, @ManyToOne(cascade={PERSIST,MERGE}) sala, fechaHora (LocalDateTime), costo (BigDecimal, final), estado (enum EstadoCita, mutable), observaciones (String, mutable). Métodos helper addCita() en cada entidad relacionada. (peso 0.03)\n\n• Clase Matricula @Embeddable (Value Object) con validación de formato MP- seguido de 4-6 dígitos en constructor. Usado con @Embedded en Medico. (peso 0.015)\n\n• Enum TipoSangre con 8 tipos (A_POSITIVO, A_NEGATIVO, B_POSITIVO, B_NEGATIVO, AB_POSITIVO, AB_NEGATIVO, O_POSITIVO, O_NEGATIVO) y método getDescripcion(). (peso 0.01)\n\n• Enum EspecialidadMedica con 12 especialidades (CARDIOLOGIA, NEUROLOGIA, PEDIATRIA, TRAUMATOLOGIA, GINECOLOGIA, UROLOGIA, OFTALMOLOGIA, DERMATOLOGIA, PSIQUIATRIA, MEDICINA_GENERAL, CIRUGIA_GENERAL, ANESTESIOLOGIA) y método getDescripcion(). (peso 0.01)\n\n• Enum EstadoCita con 5 estados (PROGRAMADA, EN_CURSO, COMPLETADA, CANCELADA, NO_ASISTIO). (peso 0.005)"
+    },
+    {
+      "id": "C2",
+      "name": "Configuración JPA y Persistencia",
+      "weight": 0.20,
+      "description": "Evalúa la correcta configuración de JPA/Hibernate y uso del EntityManager:\n\n• Archivo persistence.xml correctamente configurado en src/main/resources/META-INF/ con persistence-unit nombre=\"hospital-persistence-unit\". (peso 0.03)\n\n• Configuración de provider Hibernate: <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>. (peso 0.02)\n\n• Configuración de datasource H2: jdbc:h2:file:./data/hospidb con driver org.h2.Driver. (peso 0.03)\n\n• Propiedades de Hibernate configuradas: hibernate.dialect (H2Dialect), hibernate.hbm2ddl.auto (update o create-drop), hibernate.show_sql (true), hibernate.format_sql (true). (peso 0.04)\n\n• EntityManagerFactory creado correctamente: Persistence.createEntityManagerFactory(\"hospital-persistence-unit\"). (peso 0.02)\n\n• EntityManager usado para operaciones CRUD: em.persist(), em.merge(), em.find(), em.createQuery(). (peso 0.02)\n\n• Transacciones correctamente gestionadas: em.getTransaction().begin(), commit(), rollback() en bloques try-catch. (peso 0.04)"
+    },
+    {
+      "id": "C3",
+      "name": "Relaciones JPA y Cascading",
+      "weight": 0.15,
+      "description": "Evalúa la correcta implementación de relaciones JPA bidireccionales con anotaciones apropiadas:\n\n• Relaciones @OneToMany con mappedBy en lado \"uno\" (Hospital.departamentos mappedBy=\"hospital\", Departamento.medicos mappedBy=\"departamento\", etc.). (peso 0.03)\n\n• Relaciones @ManyToOne en lado \"muchos\" (Departamento.hospital, Medico.departamento, Paciente.hospital, Cita.paciente/medico/sala). (peso 0.03)\n\n• Relación @OneToOne bidireccional entre Paciente y HistoriaClinica con mappedBy y unique constraint. (peso 0.02)\n\n• Uso correcto de cascade: CascadeType.ALL en relaciones padre-hijo (Hospital→Departamento, Hospital→Paciente). CascadeType.{PERSIST, MERGE} en Cita. (peso 0.03)\n\n• Uso correcto de orphanRemoval=true en relaciones de composición (Hospital.departamentos, Hospital.pacientes). (peso 0.02)\n\n• Métodos helper bidireccionales: agregarDepartamento(), agregarPaciente(), agregarMedico(), addCita() mantienen sincronización de ambos lados. (peso 0.02)"
+    },
+    {
+      "id": "C4",
+      "name": "Lombok con JPA (@SuperBuilder)",
+      "weight": 0.15,
+      "description": "Evalúa el uso correcto de Lombok para reducir boilerplate en entidades JPA, especialmente con herencia:\n\n• Anotación @SuperBuilder en clase abstracta Persona para permitir builders en jerarquía de herencia. (peso 0.03)\n\n• Anotación @SuperBuilder en Medico y Paciente que heredan de Persona. Permite construcción fluida: Medico.builder().nombre(...).especialidad(...).build(). (peso 0.03)\n\n• Anotación @NoArgsConstructor(access=AccessLevel.PROTECTED) en entidades JPA para cumplir requerimiento de constructor sin argumentos. (peso 0.025)\n\n• Anotaciones @Getter y @Setter apropiadas en atributos. Uso de @Setter(AccessLevel.NONE) en campos inmutables. (peso 0.025)\n\n• CRÍTICO: Constructor protegido personalizado en Medico y Paciente que inicializa colecciones: protected Medico(MedicoBuilder<?,?> b) { super(b); this.citas = new ArrayList<>(); }. Evita NullPointerException ya que @Builder.Default no funciona con @SuperBuilder. (peso 0.04)\n\n• Uso de @Builder en entidades simples sin herencia (Hospital, Departamento, Sala, HistoriaClinica, Cita). (peso 0.02)"
+    },
+    {
+      "id": "C5",
+      "name": "Validaciones y Reglas de Negocio",
+      "weight": 0.10,
+      "description": "Evalúa la implementación de validaciones en constructores y métodos de entidades:\n\n• Validación de DNI en Persona: Método validarDni(String dni) verifica formato con regex \\d{7,8}. Lanza IllegalArgumentException si inválido. Llamado en constructor. (peso 0.025)\n\n• Validación de Matrícula en Matricula: Constructor verifica formato MP-\\d{4,6} con regex. Lanza IllegalArgumentException si inválido. (peso 0.025)\n\n• Validaciones de null usando Objects.requireNonNull() en constructores de todas las entidades para atributos obligatorios. Fail-fast. (peso 0.02)\n\n• Validación de especialidad compatible en Departamento.agregarMedico(): verifica que medico.getEspecialidad() == this.especialidad antes de agregar. (peso 0.015)\n\n• Validación de strings no vacíos: Métodos validarString() verifican que campos de texto no sean null ni empty/blank. (peso 0.015)"
+    },
+    {
+      "id": "C6",
+      "name": "Consultas JPQL y TypedQuery",
+      "weight": 0.10,
+      "description": "Evalúa la capacidad de realizar consultas JPQL para recuperar entidades de la base de datos:\n\n• Uso de TypedQuery<T> para type-safety: em.createQuery(\"SELECT h FROM Hospital h\", Hospital.class). (peso 0.03)\n\n• Consultas JPQL básicas con SELECT FROM: Recuperar todas las entidades de un tipo (SELECT m FROM Medico m, SELECT p FROM Paciente p). (peso 0.02)\n\n• Consultas JPQL con WHERE y parámetros: Filtrar por atributos (SELECT m FROM Medico m WHERE m.especialidad = :esp). Uso de setParameter(). (peso 0.03)\n\n• Consultas JPQL con ORDER BY: Ordenar resultados (SELECT c FROM Cita c ORDER BY c.fechaHora). (peso 0.01)\n\n• Consultas de agregación: COUNT para estadísticas (SELECT COUNT(c) FROM Cita c WHERE c.estado = :estado). (peso 0.01)"
+    },
+    {
+      "id": "C7",
+      "name": "Programa Main - Demostración Completa con JPA",
+      "weight": 0.15,
+      "description": "Evalúa que el Main.java demuestre todas las funcionalidades del sistema usando EntityManager sin errores:\n\n• Inicialización de EntityManagerFactory y EntityManager: Persistence.createEntityManagerFactory(...), emf.createEntityManager(). Cierre correcto en finally. (peso 0.02)\n\n• Inicialización de datos: Crear Hospital con 3 departamentos (Cardiología, Pediatría, Traumatología). Crear salas por departamento. Crear 3 médicos especialistas. Crear 3 pacientes con historias clínicas. Usar builders de Lombok. (peso 0.03)\n\n• Persistencia: Llamar em.persist(hospital) dentro de transacción. Verificar cascading: departamentos, pacientes, médicos, salas, historias clínicas se persisten automáticamente. (peso 0.03)\n\n• Programación de citas: Crear al menos 3 citas médicas en fechas futuras con diferentes especialidades. Persistir citas con em.persist(cita). Asignar estados y observaciones. (peso 0.02)\n\n• Consultas JPQL: Ejecutar TypedQuery para recuperar hospitales, médicos (filtrado por especialidad), pacientes, citas (ordenadas por fecha). Mostrar resultados con System.out.println(). (peso 0.02)\n\n• Actualización de datos: Modificar estado de cita (cita.setEstado(COMPLETADA)), llamar em.merge(cita), commit de transacción. (peso 0.015)\n\n• Estadísticas: Usar COUNT queries para generar reportes (médicos por especialidad, citas por estado, total de pacientes, total de salas). (peso 0.015)\n\n• Manejo de excepciones: Try-catch apropiados, rollback en caso de error, mensajes informativos. (peso 0.01)\n\n• Ejecución sin errores: El programa debe ejecutarse completamente sin excepciones no manejadas y mostrar mensaje \"SISTEMA EJECUTADO EXITOSAMENTE\". (peso 0.005)"
+    },
+    {
+      "id": "C8",
+      "name": "Calidad de Código y Buenas Prácticas JPA",
+      "weight": 0.05,
+      "description": "Evalúa la calidad general del código y adherencia a buenas prácticas de JPA/Hibernate:\n\n• Nomenclatura: Variables y métodos descriptivos en camelCase, clases en PascalCase, constantes en UPPER_SNAKE_CASE. Nombres de entidades coinciden con tabla (o usar @Table(name=\"...\")). (peso 0.01)\n\n• Organización de paquetes: Separación clara entidades/ (modelo JPA) y servicio/ (lógica opcional). (peso 0.005)\n\n• Encapsulación: Atributos privados/protected, getters/setters gestionados por Lombok. Retornar Collections.unmodifiableList() en getters de colecciones para proteger listas internas. (peso 0.01)\n\n• Inmutabilidad: Uso apropiado de final en atributos core (costo en Cita, telefono en Hospital, especialidad/departamento en constructores). (peso 0.005)\n\n• Configuración de encoding: build.gradle configura UTF-8 para JavaCompile: tasks.withType(JavaCompile) { options.encoding = 'UTF-8' }. (peso 0.005)\n\n• Limpieza de código: Sin comentarios Javadoc innecesarios (código auto-documentado), sin código comentado, sin imports sin usar. (peso 0.005)\n\n• Dependencias en build.gradle: Lombok (compileOnly + annotationProcessor), JPA API 3.1.0, Hibernate 6.4.4, H2 Database 2.2.x, SLF4J. (peso 0.01)"
+    }
+  ],
+  "global_descriptors": {
+    "Excelente": "90–100: Implementación completa y correcta de todas las entidades JPA con anotaciones apropiadas, relaciones bidireccionales, cascading, y uso correcto de EntityManager. Main ejecuta sin errores demostrando todos los casos de uso con JPQL. Código limpio con Lombok @SuperBuilder bien implementado. persistence.xml configurado correctamente. Base de datos H2 funcional. Transacciones correctas. Validaciones completas.",
+    "Muy Bueno": "80–89: Implementación mayormente correcta con pequeños desajustes no críticos en anotaciones JPA. Todas las entidades principales implementadas con relaciones bidireccionales. Main ejecuta correctamente con JPQL funcional. Lombok usado apropiadamente. Configuración JPA adecuada. Código legible con buenas prácticas.",
+    "Bueno": "70–79: Implementación funcional de las entidades principales con anotaciones JPA básicas. Algunas relaciones o cascading faltantes o incorrectos. Main ejecuta con funcionalidad básica usando EntityManager. persistence.xml configurado pero con posibles omisiones. Lombok usado pero con problemas menores en @SuperBuilder. Código aceptable.",
+    "Aprobado": "60–69: Implementación básica que cumple requisitos mínimos. Entidades core con @Entity pero relaciones JPA incompletas. Main ejecuta con funcionalidad limitada. persistence.xml básico. Uso mínimo de Lombok. Código funcional pero con problemas de calidad JPA.",
+    "Insuficiente": "<60: Implementación incompleta que no cumple requisitos mínimos. Entidades faltantes o sin anotaciones JPA correctas. Relaciones no implementadas o incorrectas. Main no ejecuta correctamente o sin uso de EntityManager. persistence.xml ausente o erróneo. Lombok mal usado o ausente. Código desorganizado con errores graves de JPA."
+  },
+  "penalties": [
+    {
+      "description": "−20% si el Main.java no ejecuta completamente sin errores no manejados",
+      "penalty_percent": 20
+    },
+    {
+      "description": "−15% si faltan 3 o más clases de entidades requeridas (9 entidades + 3 enums + 1 embeddable)",
+      "penalty_percent": 15
+    },
+    {
+      "description": "−15% si persistence.xml no existe o está mal configurado (falta persistence-unit, properties, o datasource)",
+      "penalty_percent": 15
+    },
+    {
+      "description": "−10% si no usa EntityManager para operaciones CRUD (usa solo constructores sin persistir)",
+      "penalty_percent": 10
+    },
+    {
+      "description": "−10% si no implementa relaciones bidireccionales JPA con @OneToMany/@ManyToOne",
+      "penalty_percent": 10
+    },
+    {
+      "description": "−10% si no usa Lombok @SuperBuilder en jerarquía Persona→Medico/Paciente",
+      "penalty_percent": 10
+    },
+    {
+      "description": "−5% si no usa CascadeType.ALL en relaciones padre-hijo apropiadas",
+      "penalty_percent": 5
+    },
+    {
+      "description": "−5% si no usa TypedQuery para consultas JPQL (usa Query sin tipos)",
+      "penalty_percent": 5
+    },
+    {
+      "description": "−5% si no cierra EntityManager/EntityManagerFactory correctamente (memory leaks)",
+      "penalty_percent": 5
+    }
+  ],
+  "mandatory_fail_conditions": [
+    {
+      "pattern": "@MappedSuperclass\\s+.*abstract\\s+class\\s+Persona",
+      "inverse": true,
+      "max_final_score": 40,
+      "reason": "Persona debe ser clase abstracta con @MappedSuperclass (patrón Template Method con JPA): la nota final NO puede superar 40%."
+    },
+    {
+      "pattern": "<persistence-unit",
+      "files": ["src/main/resources/META-INF/persistence.xml"],
+      "inverse": true,
+      "max_final_score": 45,
+      "reason": "No existe persistence.xml o no tiene persistence-unit configurado (JPA obligatorio): la nota final NO puede superar 45%."
+    },
+    {
+      "pattern": "EntityManager",
+      "files": ["src/main/java/org/example/Main.java"],
+      "inverse": true,
+      "max_final_score": 50,
+      "reason": "Main.java no usa EntityManager (no hay operaciones JPA): la nota final NO puede superar 50%."
+    },
+    {
+      "pattern": "@Entity",
+      "files": ["src/main/java/org/example/entidades/*.java"],
+      "min_occurrences": 7,
+      "inverse": true,
+      "max_final_score": 50,
+      "reason": "Menos de 7 entidades tienen @Entity (faltan entidades JPA fundamentales): la nota final NO puede superar 50%."
+    }
+  ],
+  "scoring_notes": [
+    "Asignar puntajes parciales por sub-criterio respetando los pesos detallados en cada criterio.",
+    "Calcular la nota final ponderada (0..100) sumando: C1*0.25 + C2*0.20 + C3*0.15 + C4*0.15 + C5*0.10 + C6*0.10 + C7*0.15 + C8*0.05.",
+    "Aplicar penalizaciones porcentuales en forma multiplicativa cuando correspondan (ej: nota * 0.80 para penalización de 20%).",
+    "Verificar 'mandatory_fail_conditions' y, si corresponde, recortar la nota al porcentaje máximo especificado.",
+    "Para evaluar compilación: ejecutar './gradlew build' (Windows: gradlew.bat build). Debe mostrar BUILD SUCCESSFUL.",
+    "Para evaluar ejecución: ejecutar './gradlew run' (Windows: gradlew.bat run). Debe mostrar SISTEMA EJECUTADO EXITOSAMENTE.",
+    "Verificar que la base de datos H2 se cree automáticamente en ./data/hospidb.mv.db en primera ejecución.",
+    "Verificar que hibernate.hbm2ddl.auto esté configurado (update, create, create-drop o validate).",
+    "Validar que las 32 historias de usuario documentadas en HISTORIAS_USUARIO.md estén implementadas con JPA.",
+    "CRÍTICO: Verificar que Medico y Paciente tengan constructor protegido que inicialice colecciones (bug conocido de @Builder.Default con @SuperBuilder).",
+    "Verificar que relaciones bidireccionales tengan métodos helper (agregarDepartamento, agregarPaciente, etc.) que sincronicen ambos lados.",
+    "Compartir la rúbrica con estudiantes antes de la evaluación para transparencia.",
+    "Mantener consistencia entre enunciado, historias de usuario, criterios de aceptación y criterios de evaluación."
+  ],
+  "historias_usuario_evaluadas": [
+    {
+      "id": "HU-01",
+      "titulo": "Gestión de Hospital (JPA Entity)",
+      "criterios_relacionados": ["C1", "C3", "C7"],
+      "peso_estimado": 0.05
+    },
+    {
+      "id": "HU-02",
+      "titulo": "Gestión de Departamentos (JPA Entity)",
+      "criterios_relacionados": ["C1", "C3"],
+      "peso_estimado": 0.06
+    },
+    {
+      "id": "HU-03",
+      "titulo": "Registro de Médicos (JPA Entity con @SuperBuilder)",
+      "criterios_relacionados": ["C1", "C4", "C5"],
+      "peso_estimado": 0.08
+    },
+    {
+      "id": "HU-04",
+      "titulo": "Registro de Pacientes (JPA Entity con @SuperBuilder)",
+      "criterios_relacionados": ["C1", "C4", "C5"],
+      "peso_estimado": 0.08
+    },
+    {
+      "id": "HU-05",
+      "titulo": "Historia Clínica (JPA @OneToOne)",
+      "criterios_relacionados": ["C1", "C3"],
+      "peso_estimado": 0.05
+    },
+    {
+      "id": "HU-06",
+      "titulo": "Gestión de Salas (JPA Entity)",
+      "criterios_relacionados": ["C1", "C3"],
+      "peso_estimado": 0.05
+    },
+    {
+      "id": "HU-07",
+      "titulo": "Programación de Citas (JPA Entity con @ManyToOne)",
+      "criterios_relacionados": ["C1", "C3", "C7"],
+      "peso_estimado": 0.10
+    },
+    {
+      "id": "HU-08",
+      "titulo": "Persistencia con EntityManager",
+      "criterios_relacionados": ["C2", "C7"],
+      "peso_estimado": 0.12
+    },
+    {
+      "id": "HU-09",
+      "titulo": "Consultas JPQL",
+      "criterios_relacionados": ["C6", "C7"],
+      "peso_estimado": 0.10
+    },
+    {
+      "id": "HU-10",
+      "titulo": "Transacciones JPA",
+      "criterios_relacionados": ["C2", "C7"],
+      "peso_estimado": 0.08
+    },
+    {
+      "id": "HU-11",
+      "titulo": "Configuración persistence.xml",
+      "criterios_relacionados": ["C2"],
+      "peso_estimado": 0.08
+    },
+    {
+      "id": "HU-12",
+      "titulo": "Relaciones Bidireccionales JPA",
+      "criterios_relacionados": ["C3"],
+      "peso_estimado": 0.10
+    },
+    {
+      "id": "HU-13",
+      "titulo": "Lombok @SuperBuilder con JPA",
+      "criterios_relacionados": ["C4"],
+      "peso_estimado": 0.10
+    }
+  ],
+  "checklist_evaluacion": {
+    "entidades_obligatorias": [
+      "Persona (@MappedSuperclass, abstracta)",
+      "Paciente extends Persona (@Entity, @SuperBuilder)",
+      "Medico extends Persona (@Entity, @SuperBuilder)",
+      "Hospital (@Entity, Aggregate Root)",
+      "Departamento (@Entity)",
+      "Sala (@Entity)",
+      "Cita (@Entity)",
+      "HistoriaClinica (@Entity, @OneToOne con Paciente)",
+      "Matricula (@Embeddable, Value Object)",
+      "TipoSangre (enum)",
+      "EspecialidadMedica (enum)",
+      "EstadoCita (enum)"
+    ],
+    "anotaciones_jpa_criticas": [
+      "@Entity en 9 clases (Hospital, Departamento, Sala, Medico, Paciente, Cita, HistoriaClinica + extras)",
+      "@Id y @GeneratedValue en entidades",
+      "@MappedSuperclass en Persona",
+      "@OneToMany con mappedBy en lado \"uno\"",
+      "@ManyToOne en lado \"muchos\"",
+      "@OneToOne bidireccional entre Paciente y HistoriaClinica",
+      "@Embeddable en Matricula, @Embedded en Medico",
+      "@ElementCollection para listas de Strings (diagnósticos, tratamientos, alergias)",
+      "cascade = CascadeType.ALL en composiciones",
+      "orphanRemoval = true en relaciones padre-hijo"
+    ],
+    "lombok_requerido": [
+      "@SuperBuilder en Persona, Medico, Paciente",
+      "@Builder en entidades sin herencia",
+      "@NoArgsConstructor(access=PROTECTED) en todas las entidades JPA",
+      "@Getter y @Setter apropiados",
+      "Constructor protegido personalizado en Medico/Paciente que inicializa colecciones"
+    ],
+    "persistence_xml_propiedades": [
+      "<persistence-unit name=\"hospital-persistence-unit\">",
+      "<provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>",
+      "jakarta.persistence.jdbc.url = jdbc:h2:file:./data/hospidb",
+      "jakarta.persistence.jdbc.driver = org.h2.Driver",
+      "hibernate.dialect = org.hibernate.dialect.H2Dialect",
+      "hibernate.hbm2ddl.auto = update (o create-drop)",
+      "hibernate.show_sql = true",
+      "hibernate.format_sql = true"
+    ],
+    "funcionalidades_main_jpa": [
+      "Crear EntityManagerFactory con Persistence.createEntityManagerFactory()",
+      "Crear EntityManager con emf.createEntityManager()",
+      "Iniciar transacciones con em.getTransaction().begin()",
+      "Persistir entidades con em.persist()",
+      "Commit transacciones con em.getTransaction().commit()",
+      "Rollback en catch con em.getTransaction().rollback()",
+      "Ejecutar TypedQuery<T> con em.createQuery(jpql, Class)",
+      "Actualizar entidades con em.merge()",
+      "Cerrar em y emf en bloque finally",
+      "Mostrar \"SISTEMA EJECUTADO EXITOSAMENTE\" al final"
+    ],
+    "validaciones_criticas": [
+      "Validación DNI con regex \\d{7,8} en Persona.validarDni()",
+      "Validación matrícula con regex MP-\\d{4,6} en Matricula constructor",
+      "Objects.requireNonNull() en constructores para atributos obligatorios",
+      "Validación especialidad compatible en Departamento.agregarMedico()",
+      "Validación strings no vacíos con validarString()"
+    ],
+    "patrones_de_diseno": [
+      "Aggregate Root Pattern (Hospital con cascade)",
+      "Value Object Pattern (Matricula con @Embeddable)",
+      "Template Method Pattern (Persona abstracta con @MappedSuperclass)",
+      "Builder Pattern (Lombok @Builder y @SuperBuilder)"
+    ]
+  },
+  "configuracion_n8n": {
+    "entrada_esperada": {
+      "url_repositorio": "string (Git URL del proyecto estudiante)",
+      "rama": "string (default: main o master)",
+      "directorio_proyecto": "string (default: .)",
+      "nombre_estudiante": "string (opcional, para reporte)"
+    },
+    "pasos_ejecucion": [
+      {
+        "paso": 1,
+        "accion": "clonar_repositorio",
+        "comando": "git clone {url_repositorio} {directorio_temporal}",
+        "descripcion": "Clonar repositorio Git del estudiante en directorio temporal"
+      },
+      {
+        "paso": 2,
+        "accion": "validar_estructura_archivos",
+        "descripcion": "Verificar que existan archivos obligatorios listados en 'archivos_requeridos'",
+        "on_failure": "Penalización -15% si faltan entidades, -15% si falta persistence.xml"
+      },
+      {
+        "paso": 3,
+        "accion": "ejecutar_build",
+        "comando": "./gradlew clean build",
+        "timeout": 120000,
+        "validacion_salida": {
+          "patron": "BUILD SUCCESSFUL",
+          "debe_contener": true
+        },
+        "descripcion": "Compilar proyecto con Gradle",
+        "puntos_asignados": "C8 compilación (parte de Calidad de Código)"
+      },
+      {
+        "paso": 4,
+        "accion": "ejecutar_validaciones_regex",
+        "descripcion": "Iterar sobre cada criterio con tipo='automatico' y ejecutar búsquedas regex en archivos especificados",
+        "metodo": "Para cada validacion: leer archivos según glob pattern, aplicar regex, contar apariciones, comparar con minimo_apariciones",
+        "resultado": "Asignar puntos proporcionales si cumple o 0 si no cumple"
+      },
+      {
+        "paso": 5,
+        "accion": "verificar_mandatory_fail_conditions",
+        "descripcion": "Evaluar cada condición en 'mandatory_fail_conditions'",
+        "metodo": "Buscar pattern en files. Si inverse=true y NO se encuentra (o min_occurrences no alcanzado), aplicar max_final_score",
+        "resultado": "Si se activa alguna condición, recortar nota final al max_final_score especificado"
+      },
+      {
+        "paso": 6,
+        "accion": "ejecutar_aplicacion",
+        "comando": "./gradlew run",
+        "timeout": 180000,
+        "validacion_salida": {
+          "patron": "SISTEMA EJECUTADO EXITOSAMENTE",
+          "debe_contener": true
+        },
+        "descripcion": "Ejecutar Main.java y verificar ejecución sin errores",
+        "on_failure": "Penalización -20% según penalties",
+        "puntos_asignados": "C7 demostración completa"
+      },
+      {
+        "paso": 7,
+        "accion": "verificar_base_datos_creada",
+        "descripcion": "Verificar que exista ./data/hospidb.mv.db después de ejecución",
+        "archivo_esperado": "./data/hospidb.mv.db",
+        "puntos_asignados": "C2 persistencia (parte)"
+      },
+      {
+        "paso": 8,
+        "accion": "calcular_puntaje_por_categoria",
+        "descripcion": "Sumar puntos obtenidos en cada criterio de cada categoría",
+        "formula": "puntaje_categoria = sum(puntos_criterio_obtenidos)",
+        "resultado": "Objeto con puntajes por categoría {C1: X, C2: Y, ...}"
+      },
+      {
+        "paso": 9,
+        "accion": "calcular_puntaje_ponderado",
+        "descripcion": "Aplicar pesos (weights) a cada categoría",
+        "formula": "puntaje_final = C1*0.25 + C2*0.20 + C3*0.15 + C4*0.15 + C5*0.10 + C6*0.10 + C7*0.15 + C8*0.05",
+        "resultado": "Puntaje final en escala 0-100"
+      },
+      {
+        "paso": 10,
+        "accion": "aplicar_penalizaciones",
+        "descripcion": "Iterar sobre 'penalties' y aplicar penalty_percent si corresponde",
+        "metodo": "puntaje_final = puntaje_final * (1 - penalty_percent/100) por cada penalización aplicable",
+        "resultado": "Puntaje final ajustado con penalizaciones"
+      },
+      {
+        "paso": 11,
+        "accion": "aplicar_mandatory_fail_conditions_limite",
+        "descripcion": "Si alguna mandatory_fail_condition se activó, aplicar max_final_score",
+        "metodo": "puntaje_final = min(puntaje_final, max_final_score)",
+        "resultado": "Puntaje final recortado si aplica"
+      },
+      {
+        "paso": 12,
+        "accion": "generar_informe_json",
+        "descripcion": "Crear reporte JSON con estructura especificada en 'salida_generada'",
+        "resultado": "Archivo JSON con resultados completos"
+      },
+      {
+        "paso": 13,
+        "accion": "generar_informe_html",
+        "descripcion": "Opcional: Generar reporte HTML visual con gráficos de barras por categoría",
+        "resultado": "Archivo HTML para visualización"
+      },
+      {
+        "paso": 14,
+        "accion": "limpiar_directorio_temporal",
+        "descripcion": "Eliminar clon del repositorio para liberar espacio",
+        "comando": "rm -rf {directorio_temporal}"
+      }
+    ],
+    "salida_generada": {
+      "formato": "json",
+      "estructura": {
+        "estudiante": "string (nombre del estudiante)",
+        "repositorio": "string (URL del repositorio evaluado)",
+        "fecha_evaluacion": "datetime ISO 8601",
+        "rubrica_version": "1.0",
+        "rubrica_id": "parcial-sistema-gestion-hospitalaria-jpa-hibernate",
+        "puntaje_total": "number (0-100)",
+        "puntaje_maximo": 100,
+        "porcentaje": "number (puntaje_total)",
+        "calificacion_descriptiva": "string (Excelente | Muy Bueno | Bueno | Aprobado | Insuficiente)",
+        "aprobado": "boolean (>=70)",
+        "categorias": [
+          {
+            "id": "string (C1, C2, ...)",
+            "nombre": "string (Implementación de Entidades JPA del Dominio, ...)",
+            "peso": "number (0.25, 0.20, ...)",
+            "puntaje_maximo": "number (25, 20, ...)",
+            "puntaje_obtenido": "number",
+            "porcentaje_categoria": "number",
+            "criterios": [
+              {
+                "id": "string (arq_1, per_1, ...)",
+                "nombre": "string",
+                "puntos_maximos": "number",
+                "puntos_obtenidos": "number",
+                "cumplido": "boolean",
+                "validaciones": [
+                  {
+                    "descripcion": "string",
+                    "cumplida": "boolean",
+                    "apariciones_encontradas": "number",
+                    "minimo_requerido": "number"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "penalizaciones_aplicadas": [
+          {
+            "descripcion": "string",
+            "penalty_percent": "number",
+            "aplicada": "boolean",
+            "razon": "string"
+          }
+        ],
+        "mandatory_fail_conditions_activadas": [
+          {
+            "razon": "string",
+            "max_final_score": "number",
+            "activada": "boolean"
+          }
+        ],
+        "archivos_faltantes": ["array de strings con paths faltantes"],
+        "build_exitoso": "boolean",
+        "ejecucion_exitosa": "boolean",
+        "base_datos_creada": "boolean",
+        "comentarios": [
+          "array de strings con observaciones del evaluador automatizado"
+        ],
+        "recomendaciones": [
+          "array de strings con sugerencias de mejora"
+        ]
+      }
+    }
+  },
+  "archivos_requeridos": [
+    "src/main/java/org/example/entidades/Persona.java",
+    "src/main/java/org/example/entidades/Medico.java",
+    "src/main/java/org/example/entidades/Paciente.java",
+    "src/main/java/org/example/entidades/Hospital.java",
+    "src/main/java/org/example/entidades/Departamento.java",
+    "src/main/java/org/example/entidades/Sala.java",
+    "src/main/java/org/example/entidades/Cita.java",
+    "src/main/java/org/example/entidades/HistoriaClinica.java",
+    "src/main/java/org/example/entidades/Matricula.java",
+    "src/main/java/org/example/entidades/EspecialidadMedica.java",
+    "src/main/java/org/example/entidades/EstadoCita.java",
+    "src/main/java/org/example/entidades/TipoSangre.java",
+    "src/main/resources/META-INF/persistence.xml",
+    "src/main/java/org/example/Main.java",
+    "build.gradle"
+  ],
+  "metadata": {
+    "institution": "Universidad Tecnológica Nacional (UTN) - Argentina",
+    "course": "Tecnicatura Universitaria en Programación",
+    "subject": "Programación y Paradigmas Orientado a Objetos",
+    "author": "Alberto Cortez",
+    "date": "2025-10-04",
+    "last_update": "2025-10-04",
+    "version": "1.0",
+    "topic": "Sistema de Gestión Hospitalaria con JPA/Hibernate",
+    "complexity": "Alto",
+    "estimated_hours": "15-20 horas",
+    "total_classes": "13 clases (9 entidades JPA + 3 enums + 1 embeddable)",
+    "total_user_stories": 13,
+    "design_patterns": 4,
+    "technologies": [
+      "Java 8+",
+      "Jakarta Persistence API (JPA) 3.1.0",
+      "Hibernate ORM 6.4.4",
+      "H2 Database 2.2.x",
+      "Lombok 1.18.38",
+      "Gradle",
+      "SLF4J"
+    ],
+    "key_concepts": [
+      "JPA Entity mapping",
+      "Relaciones bidireccionales (@OneToMany, @ManyToOne, @OneToOne)",
+      "Herencia con @MappedSuperclass",
+      "Value Objects con @Embeddable",
+      "Cascading y orphanRemoval",
+      "JPQL y TypedQuery",
+      "EntityManager y transacciones",
+      "Lombok @SuperBuilder con JPA",
+      "Aggregate Root pattern",
+      "persistence.xml configuration"
+    ]
+  }
+}
